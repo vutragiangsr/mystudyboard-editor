@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyBoard-DIY</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0969da">
+<link rel="stylesheet" href="lib/katex/katex.min.css">
+<script src="lib/katex/katex.min.js"></script>
+<script src="lib/marked.umd.js"></script>
+<script src="lib/js-yaml.umd.min.js"></script>
+<script src="lib/mathlive/mathlive.min.js"></script>
+<style>
+  :root {
+    --bg:#ffffff; --side:#f7f7f5; --line:#e8e8e4; --ink:#1f2328; --mute:#6e7781; --soft:#8c959f;
+    --acc:#0969da; --accbg:#ddf4ff; --note:#0969da; --ok:#1a7f37; --okbg:#dafbe1; --warn:#9a6700; --warnbg:#fff8c5; --bad:#cf222e; --badbg:#ffebe9;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { font:15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); display:flex; }
+  button { font:inherit; color:inherit; cursor:pointer; border:1px solid var(--line); background:#fff; border-radius:6px; padding:4px 10px; }
+  button:hover { background:#f3f4f6; }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  button.primary:hover { filter:brightness(1.08); }
+  button.primary kbd { background:rgba(255,255,255,.18); border-color:rgba(255,255,255,.4); color:#fff; }
+  button.flat { border:none; background:none; padding:3px 6px; color:var(--mute); border-radius:5px; }
+  button.flat:hover { background:#eef0f2; color:var(--ink); }
+  input, textarea, select { font:inherit; color:inherit; }
+  kbd { font:12px ui-monospace, Menlo, Consolas, monospace; background:#f6f8fa; border:1px solid #d0d7de; border-bottom-width:2px; border-radius:4px; padding:0 5px; }
+
+  /* ---------- thanh bên ---------- */
+  aside { width:250px; flex:none; background:var(--side); border-right:1px solid var(--line); display:flex; flex-direction:column; height:100vh; position:sticky; top:0; }
+  .brand { padding:16px 16px 8px; font-weight:700; }
+  .side-sec { padding:6px 10px; }
+  .side-sec select { width:100%; padding:5px 6px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  .side-label { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--soft); padding:10px 16px 4px; display:flex; align-items:center; }
+  .side-label button { margin-left:auto; font-size:13px; }
+  #lectureList { flex:1; overflow:auto; padding:0 6px 10px; }
+  #lectureList div { padding:5px 10px; border-radius:6px; cursor:pointer; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #lectureList div:hover { background:#ececea; }
+  #lectureList div.on { background:#e3e3df; font-weight:600; }
+  .side-foot { padding:10px; border-top:1px solid var(--line); display:flex; gap:6px; }
+  .side-foot button { flex:1; font-size:13px; }
+
+  /* ---------- vùng chính ---------- */
+  #wrap { flex:1; height:100vh; overflow:auto; position:relative; }
+  #wrap.with-panel { margin-right:420px; }
+  .topbar { position:sticky; top:0; z-index:5; background:rgba(255,255,255,.92); backdrop-filter:blur(6px); display:flex; gap:8px; align-items:center; padding:8px 24px; border-bottom:1px solid transparent; }
+  .topbar.scrolled { border-bottom-color:var(--line); }
+  #status { color:var(--soft); font-size:13px; margin-right:auto; }
+  .page { max-width:860px; margin:0 auto; padding:8px 32px 160px; }
+  .lec-title { width:100%; border:none; outline:none; font-size:32px; font-weight:700; padding:8px 0 4px; }
+  .lec-meta { color:var(--mute); font-size:13px; margin-bottom:18px; }
+  .welcome { max-width:560px; margin:12vh auto; text-align:center; color:var(--mute); }
+  .welcome h2 { color:var(--ink); }
+  .welcome .steps { text-align:left; display:inline-block; margin-top:8px; }
+
+  /* mục (section) */
+  .sec { margin:34px 0 6px; padding-bottom:6px; border-bottom:1px solid var(--line); position:relative; }
+  .sec input { border:none; outline:none; width:100%; background:none; }
+  .sec .s-title { font-size:20px; font-weight:700; }
+  .sec .s-vi { font-size:13px; color:var(--mute); }
+  .sec .s-row { display:flex; align-items:center; gap:8px; margin-top:4px; }
+  .badge { font-size:12px; padding:1px 8px; border-radius:999px; font-weight:600; }
+  .badge.understood { background:var(--okbg); color:var(--ok); } .badge.partial { background:var(--warnbg); color:var(--warn); } .badge.misunderstood { background:var(--badbg); color:var(--bad); }
+
+  /* note */
+  .note { position:relative; padding:18px 0 10px; border-radius:8px; }
+  .note:hover .tools, .note.active .tools, .sec:hover .tools { opacity:1; }
+  .tools { position:absolute; right:-6px; top:10px; opacity:0; transition:opacity .15s; display:flex; gap:2px; background:#fff; border:1px solid var(--line); border-radius:7px; padding:2px; z-index:2; }
+  .sec .tools { top:-4px; }
+  .n-title { border:none; outline:none; width:calc(100% - 140px); font-size:16px; font-weight:600; padding:0; background:none; }
+  .n-vi { border:none; outline:none; width:100%; font-size:13px; color:var(--mute); padding:0; background:none; }
+  .n-title::placeholder, .n-vi::placeholder, .s-title::placeholder, .s-vi::placeholder { color:#c4c9cf; font-weight:400; }
+  figure { margin:10px 0; text-align:center; position:relative; }
+  figure img { max-width:80%; border:1px solid #d0d7de; border-radius:6px; box-shadow:0 1px 0 rgba(0,0,0,.04); }
+  figure .img-tools { position:absolute; top:6px; right:calc(10% + 6px); display:none; gap:4px; }
+  figure:hover .img-tools { display:flex; }
+  .add-img { color:var(--soft); font-size:13px; cursor:pointer; display:inline-block; margin:6px 0; }
+  .add-img:hover { color:var(--acc); }
+
+  .callout { border-left:.25em solid var(--note); padding:6px 14px; margin:6px 0; cursor:text; border-radius:0 6px 6px 0; }
+  .callout:hover { background:#f6f8fa; }
+  .callout .lbl { color:var(--note); font-weight:600; font-size:14px; display:flex; align-items:center; gap:6px; }
+  .callout p { margin:.35em 0; }
+  .callout .ph { color:#b1b8c0; }
+  .note.active .callout { background:#f6f8fa; }
+
+  .editor { margin:6px 0 0; border:1px solid #d0d7de; border-radius:8px; overflow:hidden; box-shadow:0 0 0 3px var(--accbg); }
+  .etools { display:flex; flex-wrap:wrap; gap:2px; padding:4px 6px; background:#f6f8fa; border-bottom:1px solid #d0d7de; align-items:center; }
+  .etools button { border:none; background:none; padding:2px 7px; font-size:14px; border-radius:5px; min-width:28px; }
+  .etools button:hover { background:#e7eaee; }
+  .etools .main { font-weight:600; color:var(--acc); }
+  .etools .sep { width:1px; height:18px; background:#d0d7de; margin:0 4px; }
+  .etools .hint { margin-left:auto; color:var(--soft); font-size:12px; }
+  .editor textarea { display:block; width:100%; border:none; outline:none; resize:none; padding:10px 12px; min-height:90px; line-height:1.6; font-size:15px; }
+
+  .check { border-left:.25em solid; padding:6px 14px; margin:8px 0; border-radius:0 6px 6px 0; font-size:14px; }
+  .check.understood { border-color:var(--ok); background:#f6fef8; } .check.partial { border-color:var(--warn); background:#fffdf0; } .check.misunderstood { border-color:var(--bad); background:#fff8f7; }
+  .check p { margin:.3em 0; }
+
+  .adders { display:flex; gap:8px; margin-top:28px; flex-wrap:wrap; }
+  .adders button { color:var(--mute); border-style:dashed; }
+  .dropzone-hint { margin-top:14px; border:2px dashed var(--line); border-radius:10px; padding:26px; text-align:center; color:var(--soft); }
+  body.dragging .dropzone-hint { border-color:var(--acc); background:var(--accbg); color:var(--acc); }
+
+  .footbar { position:fixed; bottom:0; left:250px; right:0; background:rgba(255,255,255,.95); border-top:1px solid var(--line); padding:7px 24px; font-size:12.5px; color:var(--mute); display:flex; gap:18px; flex-wrap:wrap; justify-content:center; z-index:4; }
+  #wrap.with-panel ~ .footbar { right:420px; }
+
+  /* gợi ý \ */
+  #ac { position:fixed; z-index:60; background:#fff; border:1px solid #d0d7de; border-radius:8px; box-shadow:0 8px 24px rgba(140,149,159,.3); max-height:270px; overflow:auto; min-width:230px; display:none; padding:4px; }
+  #ac div { padding:3px 10px; display:flex; gap:12px; cursor:pointer; border-radius:5px; font-size:14px; }
+  #ac .sym { width:30px; text-align:center; }
+  #ac code { color:var(--mute); }
+  #ac div.sel { background:var(--accbg); }
+
+  /* khung công thức (không chặn trang, nên bàn phím toán hiện bình thường) */
+  #mathPop { position:fixed; top:64px; left:50%; transform:translateX(-50%); width:min(680px, 92vw); background:#fff; border:1px solid #d0d7de; border-radius:12px; box-shadow:0 16px 48px rgba(31,35,40,.22); z-index:40; display:none; }
+  #mathPop.open { display:block; }
+  #mathPop .mp-head { display:flex; align-items:center; padding:10px 14px 0; font-weight:600; }
+  #mathPop .mp-head button { margin-left:auto; }
+  #mathPop .mp-body { padding:10px 14px; }
+  math-field { width:100%; font-size:28px; border:1px solid #d0d7de; border-radius:8px; padding:8px 10px; }
+  math-field:focus-within { outline:2px solid var(--acc); outline-offset:-1px; }
+  #mathPop .mp-foot { display:flex; gap:8px; align-items:center; padding:0 14px 12px; font-size:13px; color:var(--mute); }
+  #mathPop .mp-foot .grow { flex:1; }
+
+  /* bảng kiểm tra bên phải */
+  #panel { position:fixed; right:0; top:0; bottom:0; width:420px; background:#fff; border-left:1px solid var(--line); box-shadow:-8px 0 24px rgba(31,35,40,.06); z-index:30; display:none; flex-direction:column; }
+  #panel.open { display:flex; }
+  #panel .p-head { padding:14px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; font-weight:600; }
+  #panel .p-head button { margin-left:auto; }
+  #panel .p-body { flex:1; overflow:auto; padding:14px 16px; }
+  #panel .p-foot { padding:12px 16px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:8px; }
+  .q { margin-bottom:16px; } .q .qt { font-weight:600; margin-bottom:6px; } .q .qt p { display:inline; margin:0; }
+  .q textarea { width:100%; min-height:80px; border:1px solid #d0d7de; border-radius:6px; padding:8px 10px; resize:vertical; }
+  .muted { color:var(--mute); font-size:13px; }
+
+  dialog { border:1px solid var(--line); border-radius:12px; padding:0; width:min(520px, 92vw); box-shadow:0 16px 48px rgba(31,35,40,.22); }
+  dialog::backdrop { background:rgba(31,35,40,.3); }
+  dialog .d-body { padding:18px; } dialog .d-foot { padding:12px 18px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:8px; }
+  dialog input { width:100%; border:1px solid #d0d7de; border-radius:6px; padding:6px 10px; }
+  .spin { display:inline-block; width:12px; height:12px; border:2px solid #c9d1d9; border-top-color:var(--acc); border-radius:50%; animation:sp 0.8s linear infinite; vertical-align:-1px; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="brand">📒 StudyBoard-DIY <span style="font-weight:400;color:#8c959f;font-size:12px">v2</span></div>
+  <div class="side-sec" id="folderBox">
+    <button class="primary" id="btnOpen" style="width:100%">📁 Mở thư mục dự án</button>
+    <button id="btnReopen" style="width:100%; margin-top:6px; display:none"></button>
+  </div>
+  <div class="side-label">Khoá học <button class="flat" id="btnNewCourse" title="Thêm khoá học" hidden>＋</button></div>
+  <div class="side-sec"><select id="selCourse" disabled><option>—</option></select></div>
+  <div class="side-label">Bài giảng <button class="flat" id="btnNewLecture" title="Thêm bài giảng" hidden>＋</button></div>
+  <div id="lectureList"></div>
+  <div class="side-foot"><button id="btnSettings">⚙️ Gemini</button></div>
+</aside>
+
+<div id="wrap">
+  <div class="topbar" id="topbar">
+    <span id="status"></span>
+    <button id="btnTitles" hidden title="AI đặt tiêu đề Anh/Việt và chia mục cho các note còn trống">✨ AI đặt tiêu đề</button>
+    <button id="btnSave" hidden>Lưu <kbd>Ctrl</kbd>+<kbd>S</kbd></button>
+  </div>
+  <div class="page" id="page">
+    <div class="welcome">
+      <h2>Chào bạn 👋</h2>
+      <p>Bấm <b>📁 Mở thư mục dự án</b> ở bên trái và chọn thư mục <code>studyboard-diy</code>.</p>
+    </div>
+  </div>
+</div>
+<div class="footbar" id="footbar" hidden>
+  <span>📋 Chụp màn hình rồi <kbd>Ctrl</kbd>+<kbd>V</kbd> ở bất kỳ đâu → note mới</span>
+  <span>✍️ <kbd>Ctrl</kbd>+<kbd>Enter</kbd> note chữ</span>
+  <span><kbd>\</kbd> ký hiệu · <kbd>Ctrl</kbd>+<kbd>M</kbd> công thức</span>
+  <span><kbd>Esc</kbd> xong note</span>
+</div>
+
+<div id="ac"></div>
+
+<div id="mathPop">
+  <div class="mp-head">∑ Công thức <button class="flat" id="mpClose" title="Đóng (Esc)">✕</button></div>
+  <div class="mp-body"><math-field id="mf"></math-field></div>
+  <div class="mp-foot">
+    <label><input type="checkbox" id="mfBlock"> Riêng một dòng</label>
+    <span class="grow">Giữ <kbd>Shift</kbd>: Hy Lạp hoa · Nhấn giữ một phím: thêm biến thể</span>
+    <button id="mfKb">⌨️ Ẩn/hiện bàn phím</button>
+    <button class="primary" id="mfInsert">Chèn <kbd>Enter</kbd></button>
+  </div>
+</div>
+
+<div id="panel">
+  <div class="p-head"><span id="pTitle">🧠 Kiểm tra</span><button class="flat" id="pClose">✕</button></div>
+  <div class="p-body" id="pBody"></div>
+  <div class="p-foot" id="pFoot"></div>
+</div>
+
+<dialog id="dlgSettings">
+  <div class="d-body">
+    <h3 style="margin-top:0">⚙️ Gemini</h3>
+    <p class="muted">API key tạo miễn phí bằng tài khoản Google của bạn tại <b>aistudio.google.com/apikey</b>. Key chỉ lưu trong trình duyệt này, không ghi vào thư mục dự án.</p>
+    <input type="password" id="inKey" placeholder="AIza...">
+    <p style="margin:14px 0 4px">Model</p>
+    <input type="text" id="inModel" placeholder="gemini-2.5-flash">
+    <p class="muted">Hay bị báo hết hạn mức? Thử bản “flash-lite”.</p>
+  </div>
+  <div class="d-foot"><button id="btnCancelSettings">Huỷ</button><button class="primary" id="btnSaveSettings">Lưu</button></div>
+</dialog>
+
+<script>
+"use strict";
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const uid = () => Math.random().toString(36).slice(2, 9);
+const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+const VERDICT = { understood: "✅ Hiểu đúng", partial: "🟡 Hiểu một phần", misunderstood: "❌ Hiểu chưa đúng" };
+
+/* =============== trạng thái =============== */
+let rootDir = null, srcDir = null, courseSlug = null, lectureFile = null;
+let lec = null;              // { title, blocks: [ {type:'sec'|'note', id, ...} ] }
+let activeId = null;         // note đang mở để viết
+let dirty = false;
+const imgCache = new Map();
+
+const setStatus = t => $("#status").textContent = t;
+function markDirty() { dirty = true; setStatus("● chưa lưu"); }
+window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+$("#wrap").addEventListener("scroll", e => $("#topbar").classList.toggle("scrolled", e.target.scrollTop > 4));
+
+/* =============== nhớ thư mục lần trước (IndexedDB) =============== */
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open("sbdiy", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function kvSet(k, v) { try { const db = await idb(); await new Promise(r => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k); tx.oncomplete = r; tx.onerror = r; }); } catch {} }
+async function kvGet(k) { try { const db = await idb(); return await new Promise(r => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(null); }); } catch { return null; } }
+
+(async () => {
+  const h = await kvGet("root");
+  if (h) { const b = $("#btnReopen"); b.style.display = "block"; b.textContent = "↩︎ Mở lại “" + h.name + "”";
+    b.onclick = async () => { if ((await h.requestPermission({ mode: "readwrite" })) === "granted") useRoot(h); }; }
+})();
+
+/* =============== file =============== */
+async function readText(dir, name) { return await (await (await dir.getFileHandle(name)).getFile()).text(); }
+async function writeFile(dir, name, data) { const fh = await dir.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(data); await w.close(); }
+async function entries(dir) { const o = []; for await (const [n, h] of dir.entries()) o.push([n, h]); return o; }
+const courseDir = () => srcDir.getDirectoryHandle(courseSlug);
+const imgDir = async () => (await courseDir()).getDirectoryHandle("img", { create: true });
+
+$("#btnOpen").onclick = async () => {
+  if (!window.showDirectoryPicker) { alert("Hãy mở trang này bằng Chrome hoặc Edge."); return; }
+  let h; try { h = await showDirectoryPicker({ mode: "readwrite" }); } catch { return; }
+  await kvSet("root", h); useRoot(h);
+};
+
+async function useRoot(h) {
+  rootDir = h;
+  srcDir = await rootDir.getDirectoryHandle("src", { create: true });
+  $("#folderBox").innerHTML = `<div class="muted" style="padding:2px 6px">📁 ${esc(h.name)}</div>`;
+  $("#btnNewCourse").hidden = false; $("#footbar").hidden = false;
+  await loadCourses(localStorage.getItem("lastCourse"));
+}
+
+async function loadCourses(pick) {
+  const list = (await entries(srcDir)).filter(([, h]) => h.kind === "directory").map(([n]) => n).sort(natural);
+  const sel = $("#selCourse");
+  sel.disabled = !list.length;
+  sel.innerHTML = list.length ? list.map(c => `<option>${esc(c)}</option>`).join("") : `<option>(chưa có — bấm ＋)</option>`;
+  if (pick && list.includes(pick)) sel.value = pick;
+  if (list.length) await openCourse(sel.value); else showWelcomeNoCourse();
+}
+$("#selCourse").onchange = async e => { if (await leaveOk()) openCourse(e.target.value); else e.target.value = courseSlug; };
+
+function showWelcomeNoCourse() {
+  $("#page").innerHTML = `<div class="welcome"><h2>Tạo khoá học đầu tiên</h2><p>Bấm <b>＋</b> cạnh “Khoá học” ở bên trái.</p></div>`;
+}
+
+async function openCourse(slug) {
+  courseSlug = slug; localStorage.setItem("lastCourse", slug); imgCache.clear();
+  $("#btnNewLecture").hidden = false;
+  await refreshLectureList();
+  const files = [...$("#lectureList").children].map(d => d.dataset.f);
+  const last = localStorage.getItem("lastLecture:" + slug);
+  if (files.length) await openLecture(files.includes(last) ? last : files.at(-1));
+  else { lec = null; $("#page").innerHTML = `<div class="welcome"><h2>Khoá này chưa có bài</h2><p>Bấm <b>＋</b> cạnh “Bài giảng” để tạo bài đầu tiên.</p></div>`; }
+}
+
+async function refreshLectureList() {
+  const dir = await courseDir();
+  const files = (await entries(dir)).filter(([n, h]) => h.kind === "file" && n.endsWith(".yaml") && !n.startsWith("_")).map(([n]) => n).sort(natural);
+  const items = [];
+  for (const f of files) { let t = f; try { t = (jsyaml.load(await readText(dir, f)) || {}).title || f; } catch {} items.push([f, t]); }
+  $("#lectureList").innerHTML = items.map(([f, t]) => `<div data-f="${esc(f)}" title="${esc(t)}" class="${f === lectureFile ? "on" : ""}">${esc(t)}</div>`).join("");
+  $("#lectureList").querySelectorAll("div").forEach(d => d.onclick = async () => { if (d.dataset.f !== lectureFile && await leaveOk()) openLecture(d.dataset.f); });
+}
+
+async function leaveOk() { if (dirty && lec) await save(); return true; }
+
+/* =============== chuyển đổi YAML <-> khối =============== */
+async function openLecture(f) {
+  lectureFile = f; localStorage.setItem("lastLecture:" + courseSlug, f);
+  const d = jsyaml.load(await readText(await courseDir(), f)) || {};
+  const checks = d.section_checks || {};
+  const blocks = []; let cur;
+  for (const n of d.notes || []) {
+    const s = n.section || "";
+    if (s !== cur) { cur = s; if (s) blocks.push({ type: "sec", id: uid(), title: s, title_vi: n.section_vi || "", check: checks[s] || null }); }
+    blocks.push({ type: "note", id: uid(), title: n.title === "(chưa đặt tiêu đề)" ? "" : (n.title || ""), title_vi: n.title_vi || "", image: n.image || "", note: n.note || "", check: n.check || null });
+  }
+  for (const s of d.empty_sections || []) blocks.push({ type: "sec", id: uid(), title: s.title, title_vi: s.title_vi || "", check: null });
+  lec = { title: d.title || f, blocks };
+  activeId = null; dirty = false; setStatus("");
+  $("#btnSave").hidden = false; $("#btnTitles").hidden = false;
+  [...$("#lectureList").children].forEach(x => x.classList.toggle("on", x.dataset.f === f));
+  render();
+}
+
+function toYaml() {
+  const notes = [], checks = {}, empty = []; let sec = null, secHasNote = false;
+  const flushEmpty = () => { if (sec && !secHasNote) empty.push({ title: sec.title, title_vi: sec.title_vi || undefined }); };
+  for (const b of lec.blocks) {
+    if (b.type === "sec") { flushEmpty(); sec = b.title ? b : null; secHasNote = false; if (sec?.check) checks[sec.title] = sec.check; continue; }
+    secHasNote = true;
+    const o = {};
+    if (sec) { o.section = sec.title; if (sec.title_vi) o.section_vi = sec.title_vi; }
+    o.title = b.title || "(chưa đặt tiêu đề)";
+    if (b.title_vi) o.title_vi = b.title_vi;
+    if (b.image) o.image = b.image;
+    if (b.note) o.note = b.note.endsWith("\n") ? b.note : b.note + "\n";
+    if (b.check) o.check = b.check;
+    notes.push(o);
+  }
+  flushEmpty();
+  const out = { title: lec.title, notes };
+  if (Object.keys(checks).length) out.section_checks = checks;
+  if (empty.length) out.empty_sections = empty;
+  return jsyaml.dump(out, { lineWidth: -1, noRefs: true });
+}
+
+async function save() {
+  if (!lec) return;
+  await writeFile(await courseDir(), lectureFile, toYaml());
+  dirty = false; setStatus("✓ đã lưu lúc " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+}
+$("#btnSave").onclick = save;
+setInterval(() => { if (dirty) save(); }, 20000);
+
+$("#btnNewCourse").onclick = async () => {
+  const name = prompt("Tên khoá học, ví dụ: Harvard Stat 110");
+  if (!name) return;
+  const slug = slugify(name) || "course";
+  const dir = await srcDir.getDirectoryHandle(slug, { create: true });
+  await writeFile(dir, "_course.yaml", jsyaml.dump({ title: name }));
+  await loadCourses(slug);
+};
+$("#btnNewLecture").onclick = async () => {
+  await leaveOk();
+  const title = prompt("Tên bài giảng, ví dụ: Lecture 22: Diagonalization And Powers Of A");
+  if (!title) return;
+  let f = slugify(title) + ".yaml"; const dir = await courseDir();
+  const exist = (await entries(dir)).map(([n]) => n);
+  for (let k = 2; exist.includes(f); k++) f = slugify(title) + "_" + k + ".yaml";
+  await writeFile(dir, f, jsyaml.dump({ title, notes: [] }));
+  lectureFile = f; await refreshLectureList(); await openLecture(f);
+};
+function slugify(s) { return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 70); }
+
+/* =============== ảnh =============== */
+async function imageURL(rel) {
+  if (!rel) return ""; if (imgCache.has(rel)) return imgCache.get(rel);
+  try { let dir = await courseDir(); const p = rel.split("/"); const name = p.pop(); for (const x of p) dir = await dir.getDirectoryHandle(x);
+    const u = URL.createObjectURL(await (await dir.getFileHandle(name)).getFile()); imgCache.set(rel, u); return u; } catch { return ""; }
+}
+async function storeImage(blob) {
+  const ext = ((blob.type || "image/png").split("/")[1] || "png").replace("jpeg", "jpg");
+  const name = `${lectureFile.replace(/\.yaml$/, "")}_${Date.now().toString(36)}.${ext}`;
+  await writeFile(await imgDir(), name, blob);
+  const rel = "img/" + name; imgCache.set(rel, URL.createObjectURL(blob)); return rel;
+}
+async function imageB64(rel) {
+  const u = await imageURL(rel); if (!u) return null;
+  const blob = await (await fetch(u)).blob();
+  const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(",")[1]); fr.readAsDataURL(blob); });
+  return { mimeType: blob.type || "image/png", data };
+}
+
+/* Ctrl+V ảnh ở BẤT KỲ đâu */
+document.addEventListener("paste", async e => {
+  if (!lec) return;
+  if (e.target.closest?.("#mathPop, dialog, #panel")) return;
+  const dt = e.clipboardData;
+  const file = [...(dt?.files || [])].find(f => f.type.startsWith("image/")) ||
+               [...(dt?.items || [])].find(i => i.type.startsWith("image/"))?.getAsFile();
+  if (!file) return;
+  e.preventDefault();
+  await addImage(file);
+});
+async function addImage(file, targetId) {
+  const rel = await storeImage(file);
+  const tgt = lec.blocks.find(b => b.id === (targetId ?? activeId));
+  if (tgt && tgt.type === "note" && !tgt.image) { tgt.image = rel; markDirty(); render(); return; }
+  newNote({ image: rel });
+}
+/* kéo thả ảnh */
+let dragDepth = 0;
+document.addEventListener("dragenter", e => { if (lec && e.dataTransfer?.types?.includes("Files")) { dragDepth++; document.body.classList.add("dragging"); } });
+document.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
+document.addEventListener("dragover", e => { if (lec) e.preventDefault(); });
+document.addEventListener("drop", async e => {
+  if (!lec) return; e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+  const files = [...e.dataTransfer.files].filter(f => f.type.startsWith("image/"));
+  const onNote = e.target.closest?.(".note")?.dataset.id;
+  for (const [k, f] of files.entries()) await addImage(f, k === 0 ? onNote : undefined);
+});
+
+/* =============== Markdown + KaTeX =============== */
+function md(src, inline) {
+  const math = [];
+  const s = (src || "").replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => { math.push([t, 1]); return `\u0000${math.length - 1}\u0000`; })
+                       .replace(/\$([^\$\n]+?)\$/g, (_, t) => { math.push([t, 0]); return `\u0000${math.length - 1}\u0000`; });
+  const html = inline ? marked.parseInline(s) : marked.parse(s, { breaks: true });
+  return html.replace(/\u0000(\d+)\u0000/g, (_, i) => { const [t, b] = math[+i]; try { return katex.renderToString(t, { displayMode: !!b, throwOnError: false }); } catch { return esc(t); } });
+}
+
+/* =============== vẽ trang =============== */
+function insertIndex() {
+  const i = lec.blocks.findIndex(b => b.id === activeId);
+  return i < 0 ? lec.blocks.length : i + 1;
+}
+function newNote(props = {}) {
+  const n = { type: "note", id: uid(), title: "", title_vi: "", image: "", note: "", check: null, ...props };
+  lec.blocks.splice(insertIndex(), 0, n);
+  activeId = n.id; markDirty(); render(true);
+}
+function newSection() {
+  const s = { type: "sec", id: uid(), title: "", title_vi: "", check: null };
+  lec.blocks.splice(insertIndex(), 0, s); markDirty(); render();
+  const el = document.querySelector(`[data-id="${s.id}"] .s-title`); el?.focus(); el?.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+function render(scrollToActive) {
+  const page = $("#page");
+  if (!lec) return;
+  const notes = lec.blocks.filter(b => b.type === "note");
+  page.innerHTML = `
+    <input class="lec-title" value="${esc(lec.title)}" placeholder="Tên bài giảng">
+    <div class="lec-meta">📊 ${notes.length} note · ${notes.filter(n => n.image).length} ảnh</div>
+    <div id="blocks"></div>
+    ${notes.length ? "" : `<div class="dropzone-hint">📋 Chụp màn hình bài giảng rồi nhấn <kbd>Ctrl</kbd>+<kbd>V</kbd> (hoặc kéo thả ảnh vào đây) để tạo note đầu tiên</div>`}
+    <div class="adders"><button id="addText">＋ Note chữ <kbd>Ctrl</kbd>+<kbd>Enter</kbd></button><button id="addSec">§ Mục mới</button></div>`;
+  const t = page.querySelector(".lec-title"); t.oninput = () => { lec.title = t.value; markDirty(); };
+  $("#addText").onclick = () => { activeId = lec.blocks.at(-1)?.id ?? null; newNote(); };
+  $("#addSec").onclick = () => { activeId = lec.blocks.at(-1)?.id ?? null; newSection(); };
+  const box = $("#blocks");
+  for (const b of lec.blocks) box.append(b.type === "sec" ? secEl(b) : noteEl(b));
+  if (activeId) {
+    const ta = document.querySelector(`[data-id="${activeId}"] textarea`);
+    if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); if (scrollToActive) ta.closest(".note").scrollIntoView({ block: "center", behavior: "smooth" }); }
+  }
+}
+
+function toolsHtml(extra = "") {
+  return `<div class="tools">${extra}<button class="flat" data-a="up" title="Lên">↑</button><button class="flat" data-a="down" title="Xuống">↓</button><button class="flat" data-a="del" title="Xoá">🗑</button></div>`;
+}
+function wireTools(el, b) {
+  el.querySelector("[data-a=up]").onclick = () => moveBlock(b, -1);
+  el.querySelector("[data-a=down]").onclick = () => moveBlock(b, 1);
+  el.querySelector("[data-a=del]").onclick = () => {
+    if (b.type === "note" && (b.note || b.image) && !confirm("Xoá note này?")) return;
+    lec.blocks.splice(lec.blocks.indexOf(b), 1); if (activeId === b.id) activeId = null; markDirty(); render();
+  };
+}
+function moveBlock(b, d) { const i = lec.blocks.indexOf(b), j = i + d; if (j < 0 || j >= lec.blocks.length) return; [lec.blocks[i], lec.blocks[j]] = [lec.blocks[j], lec.blocks[i]]; markDirty(); render(); }
+
+function secEl(s) {
+  const el = document.createElement("div"); el.className = "sec"; el.dataset.id = s.id;
+  el.innerHTML = `${toolsHtml()}
+    <input class="s-title" value="${esc(s.title)}" placeholder="Tên mục (tiếng Anh)">
+    <div class="s-row"><input class="s-vi" value="${esc(s.title_vi)}" placeholder="Tên mục tiếng Việt" style="flex:1">
+      ${s.check ? `<span class="badge ${s.check.verdict}">${VERDICT[s.check.verdict]}</span>` : ""}
+      <button class="flat" data-a="check">🧠 ${s.check ? "Kiểm tra lại" : "Kiểm tra mục này"}</button></div>`;
+  el.querySelector(".s-title").oninput = e => { s.title = e.target.value; markDirty(); };
+  el.querySelector(".s-vi").oninput = e => { s.title_vi = e.target.value; markDirty(); };
+  el.querySelector("[data-a=check]").onclick = () => checkSection(s);
+  wireTools(el, s);
+  return el;
+}
+
+const QUICK = [["λ", "\\lambda"], ["Σ", "\\sum_{i=1}^{n}"], ["√", "\\sqrt{}"], ["a/b", "\\frac{}{}"], ["xⁿ", "^{}"], ["xᵢ", "_{}"],
+  ["Aᵀ", "^T"], ["A⁻¹", "^{-1}"], ["∈", "\\in"], ["⊥", "\\perp"], ["≠", "\\neq"], ["≤", "\\le"], ["→", "\\to"], ["ℝⁿ", "\\mathbb{R}^n"],
+  ["[ ]", "\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}"]];
+
+function noteEl(n) {
+  const el = document.createElement("div"); el.className = "note" + (n.id === activeId ? " active" : ""); el.dataset.id = n.id;
+  const editing = n.id === activeId;
+  el.innerHTML = `${toolsHtml(`<button class="flat" data-a="sec" title="Bắt đầu mục mới từ note này">§</button>`)}
+    <input class="n-title" value="${esc(n.title)}" placeholder="Tiêu đề (để trống — ✨ AI sẽ đặt)">
+    <input class="n-vi" value="${esc(n.title_vi)}" placeholder="Tiêu đề tiếng Việt">
+    <figure></figure>
+    ${editing ? `<div class="editor">
+        <div class="etools">
+          <button class="main" data-math title="Chèn công thức (Ctrl+M)">∑ Công thức</button>
+          <button data-bold title="In đậm (Ctrl+B)"><b>B</b></button><span class="sep"></span>
+          ${QUICK.map(([l, t]) => `<button data-tex="${esc(t)}" title="${esc(t)}">${l}</button>`).join("")}
+          <span class="hint">Esc để xong</span>
+        </div>
+        <textarea placeholder="Giải thích lại bằng lời của bạn… gõ \\ để chèn ký hiệu, Ctrl+M để viết công thức">${esc(n.note)}</textarea>
+      </div>` : ""}
+    <div class="callout"><div class="lbl">ⓘ Note</div><div class="body"></div></div>
+    ${n.check ? `<div class="check ${n.check.verdict}"><b>${VERDICT[n.check.verdict]}</b>${md(n.check.feedback)}</div>` : ""}`;
+
+  const body = el.querySelector(".callout .body");
+  const paint = () => body.innerHTML = n.note.trim() ? md(n.note) : `<p class="ph">${editing ? "Xem trước…" : "Bấm để viết giải thích…"}</p>`;
+  paint();
+  el.querySelector(".callout").onclick = () => { if (!editing) activate(n.id); };
+  el.querySelector(".n-title").oninput = e => { n.title = e.target.value; markDirty(); };
+  el.querySelector(".n-vi").oninput = e => { n.title_vi = e.target.value; markDirty(); };
+  el.querySelector("[data-a=sec]").onclick = () => { activeId = lec.blocks[lec.blocks.indexOf(n) - 1]?.id ?? null; if (!activeId) { lec.blocks.unshift({ type: "sec", id: uid(), title: "", title_vi: "", check: null }); markDirty(); render(); document.querySelector(".s-title")?.focus(); } else newSection(); };
+  wireTools(el, n);
+
+  // ảnh
+  const fig = el.querySelector("figure");
+  if (n.image) {
+    imageURL(n.image).then(u => { fig.innerHTML = u ? `<img src="${u}"><div class="img-tools"><button data-i="rep">Đổi ảnh</button><button data-i="rm">Bỏ ảnh</button></div>` : `<span class="muted">⚠ không tìm thấy ${esc(n.image)}</span>`;
+      fig.querySelector("[data-i=rep]")?.addEventListener("click", () => pickImage(f => addReplace(n, f)));
+      fig.querySelector("[data-i=rm]")?.addEventListener("click", () => { n.image = ""; markDirty(); render(); }); });
+  } else {
+    fig.innerHTML = `<span class="add-img">🖼 Thêm ảnh — bấm vào đây, hoặc chọn note này rồi Ctrl+V</span>`;
+    fig.querySelector(".add-img").onclick = () => pickImage(f => addReplace(n, f));
+  }
+
+  if (editing) {
+    const ta = el.querySelector("textarea");
+    const grow = () => { ta.style.height = "auto"; ta.style.height = Math.max(90, ta.scrollHeight) + "px"; };
+    requestAnimationFrame(grow);
+    ta.addEventListener("input", () => { n.note = ta.value; markDirty(); paint(); grow(); acUpdate(ta); });
+    ta.addEventListener("keydown", e => {
+      if (e.key === "Escape" && $("#ac").style.display !== "block") { e.preventDefault(); activate(null); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "m") { e.preventDefault(); openMath(ta); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); wrapSel(ta, "**"); }
+    });
+    attachAC(ta);
+    el.querySelectorAll(".etools button").forEach(b => b.addEventListener("mousedown", e => e.preventDefault()));
+    el.querySelector("[data-math]").onclick = () => openMath(ta);
+    el.querySelector("[data-bold]").onclick = () => wrapSel(ta, "**");
+    el.querySelectorAll("[data-tex]").forEach(b => b.onclick = () => insertTex(ta, b.dataset.tex));
+  }
+  return el;
+}
+async function addReplace(n, f) { n.image = await storeImage(f); markDirty(); render(); }
+function pickImage(cb) { const f = document.createElement("input"); f.type = "file"; f.accept = "image/*"; f.onchange = () => f.files[0] && cb(f.files[0]); f.click(); }
+function activate(id) { activeId = id; render(); if (dirty) save(); }
+
+/* bấm ra ngoài thì kết thúc note đang viết */
+document.addEventListener("mousedown", e => {
+  if (!activeId) return;
+  if (e.target.closest(".note.active, #mathPop, #ac, #panel, dialog, .ML__keyboard, math-field, aside, .topbar, .footbar")) return;
+  if (e.target.closest(".note")) return; // bấm note khác: để onclick của nó xử lý
+  activate(null);
+});
+document.addEventListener("keydown", e => {
+  if (!lec) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !$("#mathPop").classList.contains("open") && !e.target.closest?.("#panel")) { e.preventDefault(); newNote(); }
+});
+
+/* =============== chèn ký hiệu / công thức =============== */
+function replaceRange(ta, a, b, text, caret) {
+  ta.focus(); ta.setSelectionRange(a, b); document.execCommand("insertText", false, text);
+  if (caret !== undefined) ta.setSelectionRange(a + caret, a + caret);
+  ta.dispatchEvent(new Event("input"));
+}
+const inMathAt = (ta, pos) => ((ta.value.slice(0, pos).match(/(?<!\\)\$/g) || []).length % 2) === 1;
+function wrapSel(ta, w) { const { selectionStart: s, selectionEnd: e, value: v } = ta; replaceRange(ta, s, e, w + v.slice(s, e) + w, s === e ? w.length : undefined); }
+function insertTex(ta, tex) {
+  const s = ta.selectionStart, e = ta.selectionEnd, inM = inMathAt(ta, s);
+  const txt = inM ? tex : `$${tex}$`, k = txt.indexOf("{}");
+  replaceRange(ta, s, e, txt, k >= 0 ? k + 1 : txt.length);
+}
+
+const mf = $("#mf"); let mTarget = null, mRange = null;
+try { MathfieldElement.soundsDirectory = null; } catch {}
+mf.mathVirtualKeyboardPolicy = "manual";
+/* Bàn phím toán gọn: chỉ ký hiệu (số và chữ đã có bàn phím thật), gom vào một trang.
+   Giữ Shift → chữ Hy Lạp hoa. Nhấn giữ một phím → thêm biến thể. */
+try {
+  const k = (latex, extra = {}) => ({ latex, ...extra });
+  const ins = (latex, insert, extra = {}) => ({ latex, insert, ...extra });
+  window.mathVirtualKeyboard.layouts = [{
+    label: "Ký hiệu toán", displayEditToolbar: false, displayShiftedKeycaps: false,
+    rows: [
+      [ "\\frac{#@}{#?}", "#@^{#?}", "#@_{#?}", "\\sqrt{#0}", ins("A^{T}", "#@^{T}"), ins("A^{-1}", "#@^{-1}"),
+        ins("\\|x\\|", "\\left\\|#0\\right\\|"), ins("(\\,)", "\\left(#0\\right)"),
+        ins("\\begin{bmatrix}\\cdot&\\cdot\\\\\\cdot&\\cdot\\end{bmatrix}", "\\begin{bmatrix}#0 & #? \\\\ #? & #?\\end{bmatrix}", { class: "small",
+            variants: [ { latex: "\\begin{pmatrix}\\cdot\\\\\\cdot\\end{pmatrix}", insert: "\\begin{pmatrix}#0 \\\\ #?\\end{pmatrix}" },
+                        { latex: "\\begin{bmatrix}\\cdot&\\cdot&\\cdot\\\\\\cdot&\\cdot&\\cdot\\\\\\cdot&\\cdot&\\cdot\\end{bmatrix}", insert: "\\begin{bmatrix}#0 & #? & #? \\\\ #? & #? & #? \\\\ #? & #? & #?\\end{bmatrix}" } ] }),
+        ins("\\vec{x}", "\\vec{#@}", { variants: [ { latex: "\\hat{x}", insert: "\\hat{#@}" }, { latex: "\\bar{x}", insert: "\\bar{#@}" }, { latex: "\\tilde{x}", insert: "\\tilde{#@}" }, { latex: "\\mathbf{x}", insert: "\\mathbf{#@}" } ] }),
+        ins("\\sum", "\\sum_{#?}^{#?}", { variants: [ { latex: "\\prod", insert: "\\prod_{#?}^{#?}" } ] }),
+        ins("\\int", "\\int_{#?}^{#?}", { variants: ["\\iint", "\\oint"] }) ],
+      [ k("\\alpha"), k("\\beta"), k("\\gamma", { shift: "\\Gamma" }), k("\\delta", { shift: "\\Delta" }), k("\\epsilon", { variants: ["\\varepsilon"] }),
+        k("\\theta", { shift: "\\Theta" }), k("\\lambda", { shift: "\\Lambda" }), k("\\mu", { variants: ["\\nu", "\\eta"] }),
+        k("\\sigma", { shift: "\\Sigma" }), k("\\pi", { shift: "\\Pi" }), k("\\phi", { shift: "\\Phi", variants: ["\\varphi", "\\psi", "\\Psi", "\\chi"] }),
+        k("\\omega", { shift: "\\Omega", variants: ["\\rho", "\\tau", "\\xi", "\\kappa", "\\zeta"] }) ],
+      [ "\\partial", "\\nabla", "\\infty", "\\cdot", "\\times", k("\\otimes", { variants: ["\\oplus", "\\circ"] }), "\\pm",
+        "\\neq", k("\\approx", { variants: ["\\equiv", "\\sim", "\\cong"] }), "\\le", "\\ge", k("\\propto", { variants: ["\\ll", "\\gg"] }) ],
+      [ "\\in", "\\notin", k("\\subseteq", { variants: ["\\subset", "\\supseteq"] }), "\\cup", "\\cap", "\\emptyset",
+        k("\\perp", { variants: ["\\parallel"] }), "\\forall", "\\exists", k("\\to", { variants: ["\\mapsto", "\\leftarrow"] }), "\\Rightarrow", "\\Leftrightarrow" ],
+      [ k("\\mathbb{R}", { variants: [ { latex: "\\mathbb{R}^n", insert: "\\mathbb{R}^{#?}" }, "\\mathbb{C}", "\\mathbb{N}", "\\mathbb{Z}", "\\mathbb{E}", "\\mathcal{N}" ] }),
+        ins("\\det", "\\det"), ins("\\mathrm{tr}", "\\operatorname{tr}"), ins("\\mathrm{rank}", "\\operatorname{rank}", { class: "small" }),
+        ins("\\log", "\\log", { variants: ["\\ln", "\\exp"] }), ins("\\lim", "\\lim_{#?}", { variants: [ { latex: "\\max", insert: "\\max_{#?}" }, { latex: "\\min", insert: "\\min_{#?}" }, { latex: "\\arg\\max", insert: "\\arg\\max_{#?}" } ] }),
+        ins("\\ldots", "\\ldots", { variants: ["\\cdots", "\\vdots", "\\ddots"] }),
+        "[shift]", "[left]", "[right]", "[backspace]" ],
+    ],
+  }];
+  window.mathVirtualKeyboard.editToolbar = "none";
+} catch (e) { console.warn("Không cài được bàn phím gọn:", e); }
+const kbWanted = () => localStorage.getItem("mathkb") !== "off";
+function openMath(ta) {
+  mTarget = ta; const v = ta.value, pos = ta.selectionStart; let hit = null;
+  for (const m of v.matchAll(/\$\$([\s\S]+?)\$\$|\$([^\$\n]+?)\$/g)) if (pos > m.index && pos < m.index + m[0].length) { hit = m; break; }
+  if (hit) { mRange = [hit.index, hit.index + hit[0].length]; mf.value = hit[1] ?? hit[2]; $("#mfBlock").checked = !!hit[1]; }
+  else { mRange = [ta.selectionStart, ta.selectionEnd]; mf.value = ""; $("#mfBlock").checked = false; }
+  $("#mathPop").classList.add("open");
+  setTimeout(() => { mf.focus(); if (kbWanted()) window.mathVirtualKeyboard.show(); }, 30);
+}
+function closeMath() { $("#mathPop").classList.remove("open"); window.mathVirtualKeyboard?.hide(); mTarget?.focus(); }
+function commitMath() {
+  const tex = mf.value.trim(); const ta = mTarget; closeMath();
+  if (!tex || !ta) return;
+  replaceRange(ta, mRange[0], mRange[1], $("#mfBlock").checked ? `\n$$${tex}$$\n` : `$${tex}$`);
+}
+$("#mfInsert").onclick = commitMath;
+$("#mpClose").onclick = closeMath;
+mf.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    if (mf.mode === "latex") { // đang gõ dở \lệnh: chấp nhận lệnh trước, rồi chèn
+      e.preventDefault(); e.stopPropagation();
+      try { mf.executeCommand("complete"); } catch {}
+      setTimeout(commitMath, 0); return;
+    }
+    e.preventDefault(); commitMath();
+  }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMath(); }
+}, true);
+$("#mfKb").onclick = () => {
+  const vis = window.mathVirtualKeyboard.visible;
+  localStorage.setItem("mathkb", vis ? "off" : "on");
+  vis ? window.mathVirtualKeyboard.hide() : window.mathVirtualKeyboard.show(); mf.focus();
+};
+
+/* gợi ý khi gõ \ */
+const CMDS = [
+  ["alpha","α"],["beta","β"],["gamma","γ"],["delta","δ"],["epsilon","ε"],["theta","θ"],["lambda","λ"],["mu","μ"],["sigma","σ"],["pi","π"],["phi","φ"],["omega","ω"],["eta","η"],["rho","ρ"],["tau","τ"],
+  ["Gamma","Γ"],["Delta","Δ"],["Lambda","Λ"],["Sigma","Σ"],["Phi","Φ"],["Omega","Ω"],
+  ["frac{}{}","a⁄b"],["sqrt{}","√"],["sum_{i=1}^{n}","∑"],["prod","∏"],["int_{a}^{b}","∫"],["lim_{x \\to }","lim"],["partial","∂"],["nabla","∇"],["infty","∞"],
+  ["in","∈"],["notin","∉"],["subset","⊂"],["subseteq","⊆"],["cup","∪"],["cap","∩"],["emptyset","∅"],["forall","∀"],["exists","∃"],
+  ["perp","⊥"],["parallel","∥"],["neq","≠"],["le","≤"],["ge","≥"],["approx","≈"],["equiv","≡"],["sim","∼"],["propto","∝"],
+  ["to","→"],["Rightarrow","⇒"],["Leftrightarrow","⇔"],["mapsto","↦"],["times","×"],["cdot","·"],["otimes","⊗"],["pm","±"],
+  ["mathbb{R}","ℝ"],["mathbb{R}^n","ℝⁿ"],["mathbb{C}","ℂ"],["mathbb{E}","𝔼"],["mathcal{N}","𝒩"],
+  ["hat{}","x̂"],["bar{}","x̄"],["vec{}","x⃗"],["tilde{}","x̃"],["mathbf{}","𝐱"],["operatorname{rank}","rank"],["det","det"],["operatorname{tr}","tr"],["log","log"],["exp","exp"],
+  ["begin{bmatrix}  \\end{bmatrix}","[ ]"],["begin{pmatrix}  \\end{pmatrix}","( )"],["begin{cases}  \\end{cases}","{"],["left(  \\right)","( )"],["ldots","…"],["vdots","⋮"],["ddots","⋱"],
+];
+const ac = $("#ac"); let acItems = [], acSel = 0, acTa = null, acStart = 0, acMute = false;
+function attachAC(ta) {
+  ta.addEventListener("keydown", e => {
+    if (ac.style.display !== "block" || acTa !== ta) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); acSel = (acSel + 1) % acItems.length; acDraw(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); acSel = (acSel - 1 + acItems.length) % acItems.length; acDraw(); }
+    else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); e.stopImmediatePropagation(); acPick(acSel); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); acHide(); }
+  }, true);
+  ta.addEventListener("blur", () => setTimeout(acHide, 150));
+}
+function acUpdate(ta) {
+  if (acMute) return acHide();
+  const m = ta.value.slice(0, ta.selectionStart).match(/\\([a-zA-Z]*)$/);
+  if (!m) return acHide();
+  acItems = CMDS.filter(([c]) => c.toLowerCase().startsWith(m[1].toLowerCase())).slice(0, 12);
+  if (!acItems.length) return acHide();
+  acTa = ta; acStart = ta.selectionStart - m[0].length; acSel = 0;
+  const r = caretRect(ta); ac.style.left = Math.min(r.left, innerWidth - 260) + "px"; ac.style.top = (r.bottom + 4) + "px";
+  ac.style.display = "block"; acDraw();
+}
+function acDraw() {
+  ac.innerHTML = acItems.map(([c, s], k) => `<div class="${k === acSel ? "sel" : ""}" data-k="${k}"><span class="sym">${esc(s)}</span><code>\\${esc(c)}</code></div>`).join("");
+  ac.querySelectorAll("div").forEach(d => d.onmousedown = e => { e.preventDefault(); acPick(+d.dataset.k); });
+  ac.querySelector(".sel")?.scrollIntoView({ block: "nearest" });
+}
+function acHide() { ac.style.display = "none"; }
+function acPick(k) {
+  const [c] = acItems[k], ta = acTa; acHide();
+  const inM = inMathAt(ta, acStart), tex = "\\" + c, hole = tex.search(/\{\}|  /), text = inM ? tex : `$${tex}$`;
+  const caret = hole >= 0 ? (inM ? 0 : 1) + hole + 1 : text.length;
+  acMute = true; replaceRange(ta, acStart, ta.selectionStart, text, caret); acMute = false;
+}
+function caretRect(ta) {
+  const d = document.createElement("div"), cs = getComputedStyle(ta);
+  for (const p of ["fontFamily", "fontSize", "lineHeight", "padding", "border", "width", "letterSpacing", "boxSizing"]) d.style[p] = cs[p];
+  Object.assign(d.style, { position: "absolute", visibility: "hidden", whiteSpace: "pre-wrap", wordWrap: "break-word" });
+  d.textContent = ta.value.slice(0, ta.selectionStart); const sp = document.createElement("span"); sp.textContent = "\u200b"; d.append(sp);
+  document.body.append(d); const r = ta.getBoundingClientRect(); const top = r.top + sp.offsetTop - ta.scrollTop, left = r.left + sp.offsetLeft; d.remove();
+  return { left, bottom: top + (parseFloat(cs.lineHeight) || 22) };
+}
+
+/* =============== Gemini =============== */
+const getKey = () => localStorage.getItem("gemini_key") || "";
+const getModel = () => localStorage.getItem("gemini_model") || "gemini-2.5-flash";
+$("#btnSettings").onclick = () => { $("#inKey").value = getKey(); $("#inModel").value = getModel(); $("#dlgSettings").showModal(); };
+$("#btnCancelSettings").onclick = () => $("#dlgSettings").close();
+$("#btnSaveSettings").onclick = () => { localStorage.setItem("gemini_key", $("#inKey").value.trim()); localStorage.setItem("gemini_model", $("#inModel").value.trim() || "gemini-2.5-flash"); $("#dlgSettings").close(); };
+function needKey() { if (getKey()) return false; $("#btnSettings").click(); return true; }
+
+async function gemini(parts, schema) {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(getModel())}:generateContent`, {
+    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": getKey() },
+    body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", responseSchema: schema } }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const m = j.error?.message || r.statusText;
+    throw new Error(r.status === 429 ? "Hết hạn mức Gemini (429). Đợi một lúc hoặc đổi sang model nhẹ hơn trong ⚙️.\n" + m : m);
+  }
+  return JSON.parse(j.candidates[0].content.parts.map(p => p.text || "").join(""));
+}
+async function notesParts(notes, withImages = true) {
+  const parts = [];
+  for (const [k, n] of notes.entries()) {
+    parts.push({ text: `\n### Note ${k + 1}${n.title ? ": " + n.title : ""}\nHọc viên tự giải thích:\n${n.note || "(trống)"}` });
+    if (withImages && n.image) { const i = await imageB64(n.image); if (i) parts.push({ inlineData: i }); }
+  }
+  return parts;
+}
+function notesOfSection(s) {
+  const i = lec.blocks.indexOf(s), out = [];
+  for (let k = i + 1; k < lec.blocks.length && lec.blocks[k].type === "note"; k++) out.push(lec.blocks[k]);
+  return out;
+}
+
+/* ✨ AI đặt tiêu đề (và chia mục nếu bài chưa có mục nào) */
+$("#btnTitles").onclick = async () => {
+  if (!lec || needKey()) return;
+  const notes = lec.blocks.filter(b => b.type === "note");
+  const todo = notes.filter(n => !n.title || !n.title_vi);
+  const noSections = !lec.blocks.some(b => b.type === "sec");
+  if (!todo.length && !noSections) { alert("Note nào cũng đã có tiêu đề rồi."); return; }
+  const btn = $("#btnTitles"); btn.disabled = true; btn.innerHTML = `<span class="spin"></span> Đang đặt tiêu đề…`;
+  try {
+    const batch = noSections ? notes : todo;
+    for (let i = 0; i < batch.length; i += 12) {
+      const chunk = batch.slice(i, i + 12);
+      const r = await gemini([{ text:
+`Học viên đang học "${lec.title}". Dưới đây là ${chunk.length} note liên tiếp (ảnh chụp bài giảng + ghi chú của học viên).
+Với MỖI note, đặt:
+- title: tiêu đề tiếng Anh ngắn theo mẫu "<Chủ đề> — <ý cụ thể>", ví dụ "Eigenvalue definition — statement: Ax = λx and square matrix requirement"
+- title_vi: bản dịch tiếng Việt tự nhiên, giữ nguyên thuật ngữ quen dùng (eigenvalue, nullspace…)
+${noSections ? `Ngoài ra, chia các note thành các mục (2–8 note mỗi mục) theo chủ đề: sections = [{start: số thứ tự note đầu mục (bắt đầu từ 1), title, title_vi}].` : ""}
+Trả về đúng ${chunk.length} phần tử trong notes, theo đúng thứ tự.` }, ...(await notesParts(chunk))],
+        { type: "OBJECT", properties: {
+            notes: { type: "ARRAY", items: { type: "OBJECT", properties: { title: { type: "STRING" }, title_vi: { type: "STRING" } }, required: ["title", "title_vi"] } },
+            ...(noSections ? { sections: { type: "ARRAY", items: { type: "OBJECT", properties: { start: { type: "INTEGER" }, title: { type: "STRING" }, title_vi: { type: "STRING" } }, required: ["start", "title", "title_vi"] } } } : {}) },
+          required: ["notes"] });
+      chunk.forEach((n, k) => { const t = r.notes[k]; if (!t) return; if (!n.title) n.title = t.title; if (!n.title_vi) n.title_vi = t.title_vi; });
+      if (noSections && r.sections) {
+        for (const s of [...r.sections].sort((a, b) => b.start - a.start)) {
+          const n = chunk[s.start - 1]; if (!n) continue;
+          lec.blocks.splice(lec.blocks.indexOf(n), 0, { type: "sec", id: uid(), title: s.title, title_vi: s.title_vi, check: null });
+        }
+      }
+      markDirty(); render();
+    }
+    await save();
+  } catch (e) { alert(e.message); }
+  btn.disabled = false; btn.textContent = "✨ AI đặt tiêu đề";
+};
+
+/* 🧠 Kiểm tra một mục — bảng bên phải, không che bàn phím toán */
+function openPanel() { $("#panel").classList.add("open"); $("#wrap").classList.add("with-panel"); }
+function closePanel() { $("#panel").classList.remove("open"); $("#wrap").classList.remove("with-panel"); }
+$("#pClose").onclick = closePanel;
+
+async function checkSection(s) {
+  if (needKey()) return;
+  const notes = notesOfSection(s);
+  if (!notes.length) { alert("Mục này chưa có note nào."); return; }
+  const body = $("#pBody"), foot = $("#pFoot");
+  $("#pTitle").textContent = "🧠 " + (s.title || "Mục chưa đặt tên");
+  body.innerHTML = `<p class="muted"><span class="spin"></span> Gemini đang đọc ${notes.length} note của mục này…</p>`; foot.innerHTML = "";
+  openPanel();
+  let qs;
+  try {
+    const r = await gemini([{ text:
+`Bạn là gia sư toán/ML nghiêm khắc nhưng tử tế. Học viên học "${lec.title}", mục "${s.title}".
+Dưới đây là các note của mục (ảnh chụp bài giảng + phần học viên TỰ GIẢI THÍCH).
+Đặt 3 câu hỏi ngắn bằng tiếng Việt để kiểm tra học viên HIỂU bản chất (không phải học thuộc):
+ưu tiên "tại sao", "nếu thay đổi X thì sao", ví dụ/phản ví dụ, hoặc nối các note với nhau.
+Nếu phần giải thích có chỗ sai hay mơ hồ, hỏi trúng chỗ đó. Không tiết lộ đáp án. Dùng LaTeX trong $...$ nếu cần.` }, ...(await notesParts(notes))],
+      { type: "OBJECT", properties: { questions: { type: "ARRAY", items: { type: "STRING" } } }, required: ["questions"] });
+    qs = r.questions.slice(0, 4);
+  } catch (e) { body.innerHTML = `<p style="color:var(--bad); white-space:pre-wrap">⚠ ${esc(e.message)}</p>`; return; }
+
+  body.innerHTML = `<p class="muted">Trả lời bằng lời của bạn. Gõ <kbd>\\</kbd> hoặc <kbd>Ctrl</kbd>+<kbd>M</kbd> để chèn công thức.</p>` +
+    qs.map((q, k) => `<div class="q"><div class="qt">${k + 1}. ${md(q, true)}</div><textarea data-q="${k}"></textarea></div>`).join("");
+  body.querySelectorAll("textarea").forEach(ta => {
+    attachAC(ta); ta.addEventListener("input", () => acUpdate(ta));
+    ta.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "m") { e.preventDefault(); openMath(ta); } });
+  });
+  body.querySelector("textarea").focus();
+  const go = document.createElement("button"); go.className = "primary"; go.textContent = "Nộp để Gemini chấm"; foot.append(go);
+  go.onclick = async () => {
+    const qa = qs.map((q, k) => ({ q, a: body.querySelector(`[data-q="${k}"]`).value.trim() })).filter(x => x.a);
+    if (!qa.length) { alert("Bạn chưa trả lời câu nào."); return; }
+    go.disabled = true; go.innerHTML = `<span class="spin"></span> Đang chấm…`;
+    try {
+      const r = await gemini([{ text:
+`Bạn là gia sư. Học viên học "${lec.title}", mục "${s.title}". Ghi chú của học viên ở dưới.
+Câu hỏi và câu trả lời của học viên:
+${qa.map(x => "Hỏi: " + x.q + "\nTrả lời: " + x.a).join("\n\n")}
+
+Đánh giá học viên có hiểu đúng bản chất không.
+- verdict: "understood" (hiểu đúng) | "partial" (đúng một phần/còn mơ hồ) | "misunderstood" (sai bản chất)
+- feedback: 2–5 câu tiếng Việt: chỗ đúng, chỗ sai/thiếu, nên xem lại gì. Dùng LaTeX trong $...$ nếu cần.` }, ...(await notesParts(notes))],
+        { type: "OBJECT", properties: { verdict: { type: "STRING", enum: ["understood", "partial", "misunderstood"] }, feedback: { type: "STRING" } }, required: ["verdict", "feedback"] });
+      s.check = { verdict: r.verdict, feedback: r.feedback, qa }; markDirty(); await save(); render();
+      body.insertAdjacentHTML("beforeend", `<div class="check ${r.verdict}"><b>${VERDICT[r.verdict]}</b>${md(r.feedback)}</div>`);
+      body.scrollTop = body.scrollHeight;
+      foot.innerHTML = ""; const ok = document.createElement("button"); ok.className = "primary"; ok.textContent = "Xong"; ok.onclick = closePanel; foot.append(ok);
+    } catch (e) { go.disabled = false; go.textContent = "Thử lại"; alert(e.message); }
+  };
+}
+</script>
+</body>
+</html>
